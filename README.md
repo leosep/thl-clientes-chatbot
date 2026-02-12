@@ -6,7 +6,7 @@ WhatsApp Chatbot for The Highlight, a leading professional photography and socia
 
 ```bash
 # Clone and setup
-git clone <repository-url>
+git clone https://github.com/leosep/thl-clientes-chatbot.git
 cd the-highlight-chatbot
 
 # Create virtual environment
