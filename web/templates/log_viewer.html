@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Ver Registros{% endblock %}
+{% block content %}
+<div class="content-wrapper">
+    <h2>📊 Registro de Conversaciones - The Highlight</h2>
+
+    {% if error_message %}
+    <div class="error-message" style="color: red; margin-bottom: 10px;">{{ error_message }}</div>
+    {% endif %}
+
+    <div class="log-search-bar">
+        <form action="{{ url_for('log_viewer') }}" method="GET">
+            <input type="text" name="q" placeholder="Buscar por cliente, pregunta o categoría..." value="{{ search_query }}">
+            <button type="submit">Buscar</button>
+        </form>
+    </div>
+
+    <div class="log-list">
+        {% for log in logs %}
+        <div class="log-entry">
+            <div class="log-header">
+                <p><strong>Cliente:</strong> {{ log.sender_id }}</p>
+                <p><strong>Fecha:</strong> {{ log.timestamp }}</p>
+            </div>
+            <div class="log-body">
+                <p><strong>Pregunta:</strong> {{ log.question }}</p>
+                <p><strong>Respuesta:</strong> {{ log.answer }}</p>
+            </div>
+            <div class="log-footer">
+                <span class="log-category">{{ log.category }}</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="{{ url_for('log_viewer', page=page-1, q=search_query) }}">← Anterior</a>
+        {% endif %}
+        <span>Página {{ page }} de {{ total_pages }}</span>
+        {% if page < total_pages %}
+        <a href="{{ url_for('log_viewer', page=page+1, q=search_query) }}">Siguiente →</a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

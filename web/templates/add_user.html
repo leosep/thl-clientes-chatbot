@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Agregar Usuario - The Highlight{% endblock %}
+{% block content %}
+<div class="content-wrapper">
+    <h2>➕ Agregar Usuario</h2>
+    <a href="{{ url_for('user_manager') }}" class="btn-back">← Volver a la Lista</a>
+
+    <div class="call-detail">
+        <form action="{{ url_for('add_user') }}" method="post">
+            <div class="form-group">
+                <label for="username">Usuario:</label>
+                <input type="text" id="username" name="username" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Contraseña:</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+            <div class="form-group">
+                <label for="role">Rol:</label>
+                <select id="role" name="role">
+                    <option value="limited">Agente</option>
+                    <option value="admin">Admin</option>
+                </select>
+            </div>
+            <button type="submit">Crear Usuario</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

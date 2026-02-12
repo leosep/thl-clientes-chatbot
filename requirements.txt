@@ -1,0 +1,33 @@
+# The Highlight Chatbot - Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# Web Framework
+flask>=2.3.0
+
+# Database
+flask-sqlalchemy>=3.0.0
+flask-migrate>=4.0.0
+sqlalchemy>=2.0.0
+mysql-connector-python>=8.0.0
+
+# Security
+werkzeug>=2.3.0
+
+# HTTP Requests
+requests>=2.31.0
+
+# Configuration
+python-dotenv>=1.0.0
+
+# OpenAI (for chatbot backend)
+openai>=1.0.0
+
+# Sentence Transformers (for document embeddings)
+sentence-transformers>=2.2.0
+numpy>=1.23.0
+faiss-cpu>=1.7.0
+PyMuPDF>=1.22.0
+
+# Testing
+pytest>=7.0.0
+pytest-flask>=1.2.0

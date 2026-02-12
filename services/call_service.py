@@ -1,0 +1,222 @@
+"""
+Call service for The Highlight Chatbot.
+Handles call/session management and scheduling.
+"""
+
+import json
+import os
+import logging
+from datetime import datetime, timezone
+from database import db
+from database.models import Call, User, ClientInteraction
+from config import config
+from config.security import security
+
+logger = logging.getLogger(__name__)
+
+
+class CallService:
+    """Service for managing calls and interactions."""
+    
+    @staticmethod
+    def schedule_call(sender_id: str, full_name: str, phone: str,
+                     preferred_time: str, agent_id: int = None) -> Call:
+        """
+        Schedule a new call.
+        
+        Args:
+            sender_id: WhatsApp sender ID
+            full_name: Client's full name
+            phone: Phone number
+            preferred_time: Preferred call time
+            agent_id: Agent to assign to
+            
+        Returns:
+            Created Call object
+        """
+        sender_id = security.sanitize_sender_id(sender_id)
+        full_name = security.sanitize_input(full_name, 200)
+        phone = security.sanitize_phone(phone)
+        preferred_time = security.sanitize_input(preferred_time, 100)
+        
+        # Find an agent if not specified
+        agent_id = None
+        if not agent_id:
+            agent = User.query.filter_by(role='limited').first()
+            if agent:
+                agent_id = agent.id
+        
+        call = Call(
+            sender_id=sender_id,
+            full_name=full_name,
+            phone=phone,
+            preferred_time=preferred_time,
+            assigned_to=agent_id,
+            status='Pending'
+        )
+        
+        db.session.add(call)
+        db.session.commit()
+        return call
+    
+    @staticmethod
+    def update_call_status(call_id: int, status: str, 
+                          resolution: str = None) -> Call:
+        """
+        Update call status.
+        
+        Args:
+            call_id: Call ID
+            status: New status
+            resolution: Resolution notes
+            
+        Returns:
+            Updated Call object
+        """
+        call = Call.query.get_or_404(call_id)
+        status = security.validate_status(status)
+        
+        if resolution:
+            resolution = security.sanitize_input(resolution, 5000)
+        
+        call.status = status
+        if resolution:
+            call.resolution = resolution
+        
+        if status == 'Resolved' and not call.resolved_at:
+            call.resolved_at = datetime.now(timezone.utc)
+            call.resolved_by = call.assigned_to
+        
+        db.session.commit()
+        return call
+    
+    @staticmethod
+    def log_interaction(sender_id: str, question: str, answer: str,
+                       category: str = "General", full_name: str = None,
+                       phone: str = None) -> bool:
+        """
+        Log a client interaction.
+        
+        Args:
+            sender_id: WhatsApp sender ID
+            question: User's question
+            answer: Bot's answer
+            category: Interaction category
+            full_name: Client's name
+            phone: Client's phone
+            
+        Returns:
+            True if successful
+        """
+        sender_id = security.sanitize_sender_id(sender_id)
+        question = security.sanitize_input(question, 5000)
+        answer = security.sanitize_input(answer, 5000)
+        category = security.sanitize_input(category, 100)
+        
+        interaction = ClientInteraction(
+            sender_id=sender_id,
+            full_name=full_name,
+            phone=phone,
+            question=question,
+            answer=answer,
+            category=category,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        db.session.add(interaction)
+        try:
+            db.session.commit()
+            return True
+        except Exception as e:
+            db.session.rollback()
+            logger.error(f"Error logging interaction: {e}")
+            return False
+    
+    @staticmethod
+    def log_to_json(sender_id: str, question: str, answer: str,
+                   category: str = "General") -> bool:
+        """
+        Log interaction to JSON file.
+        
+        Args:
+            sender_id: WhatsApp sender ID
+            question: User's question
+            answer: Bot's answer
+            category: Interaction category
+            
+        Returns:
+            True if successful
+        """
+        log_file = config.LOG_FILE
+        
+        try:
+            if os.path.exists(log_file):
+                with open(log_file, 'r', encoding='utf-8') as f:
+                    logs = json.load(f)
+            else:
+                logs = []
+            
+            logs.append({
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "sender_id": sender_id[:50],
+                "question": question[:500],
+                "answer": answer[:500],
+                "category": category
+            })
+            
+            with open(log_file, 'w', encoding='utf-8') as f:
+                json.dump(logs, f, indent=4, ensure_ascii=True)
+            
+            return True
+        except Exception as e:
+            logger.error(f"Error logging to JSON: {e}")
+            return False
+    
+    @staticmethod
+    def get_calls_for_user(user_id: int = None, status: str = None,
+                          search: str = None, page: int = 1, 
+                          per_page: int = 20) -> dict:
+        """
+        Get calls with filters and pagination.
+        
+        Args:
+            user_id: Filter by assigned user
+            status: Filter by status
+            search: Search term
+            page: Page number
+            per_page: Items per page
+            
+        Returns:
+            Dictionary with calls and pagination data
+        """
+        query = Call.query
+        
+        if user_id:
+            query = query.filter_by(assigned_to=user_id)
+        
+        if status and status != 'all':
+            query = query.filter_by(status=status.capitalize())
+        
+        if search:
+            search_pattern = f'%{search.lower()}%'
+            from sqlalchemy import or_
+            query = query.filter(or_(
+                Call.full_name.ilike(search_pattern),
+                Call.sender_id.ilike(search_pattern),
+                Call.phone.ilike(search_pattern)
+            ))
+        
+        pagination = query.order_by(Call.created_at.desc()).paginate(
+            page=page, per_page=per_page, error_out=False
+        )
+        
+        return {
+            'calls': pagination.items,
+            'page': pagination.page,
+            'total_pages': pagination.pages,
+            'total_items': pagination.total
+        }
+
+
+# Singleton instance
+call_service = CallService()

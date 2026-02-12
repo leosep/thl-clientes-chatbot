@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Detalle de Solicitud{% endblock %}
+{% block content %}
+<div class="content-wrapper">
+    <h2>📞 Detalle de Solicitud #{{ call.id }}</h2>
+    <a href="{{ url_for('call_manager') }}" class="btn-back">← Volver a la Lista</a>
+
+    <div class="call-detail">
+        <div class="detail-section">
+            <h3>Información de la Solicitud</h3>
+            <p><strong>ID de Usuario:</strong> {{ call.sender_id }}</p>
+            <p><strong>Nombre Cliente:</strong> {{ call.full_name }}</p>
+            <p><strong>Teléfono:</strong> {{ call.phone }}</p>
+            <p><strong>Hora Preferida:</strong> {{ call.preferred_time }}</p>
+            <p><strong>Fecha Creación:</strong> {{ call.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+            <p><strong>Estado:</strong> <span class="status-badge {{ call.status.lower().replace(' ', '-') }}">{{ call.status }}</span></p>
+            {% if call.resolved_at %}
+            <p><strong>Fecha Resolución:</strong> {{ call.resolved_at.strftime('%Y-%m-%d %H:%M') }}</p>
+            {% endif %}
+            {% if assigned_user %}
+            <p><strong>Asignado a:</strong> {{ assigned_user.username }}</p>
+            {% endif %}
+            {% if resolved_user %}
+            <p><strong>Resuelto por:</strong> {{ resolved_user.username }}</p>
+            {% endif %}
+        </div>
+
+        <div class="detail-section">
+            <h3>Gestión de la Solicitud</h3>
+            <form action="{{ url_for('update_call_status', call_id=call.id) }}" method="post">
+                {% if session.get('role') == 'admin' %}
+                <div class="form-group">
+                    <label for="assigned_to">Asignar Agente:</label>
+                    <select name="assigned_to" id="assigned_to">
+                        <option value="">No asignado</option>
+                        {% for user_id, user in users.items() %}
+                        <option value="{{ user_id }}" {% if call.assigned_to == user_id %}selected{% endif %}>{{ user.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+                <div class="form-group">
+                    <label for="resolution">Resolución:</label>
+                    <textarea name="resolution" id="resolution" rows="4" placeholder="Describe la resolución de esta solicitud...">{{ call.resolution or '' }}</textarea>
+                </div>
+                <div class="form-group">
+                    <label for="status">Estado:</label>
+                    <select name="status" id="status">
+                        <option value="Pending" {% if call.status == 'Pending' %}selected{% endif %}>Pendiente</option>
+                        <option value="In Progress" {% if call.status == 'In Progress' %}selected{% endif %}>En Progreso</option>
+                        <option value="Resolved" {% if call.status == 'Resolved' %}selected{% endif %}>Resuelta</option>
+                    </select>
+                </div>
+                <button type="submit">Guardar Cambios</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

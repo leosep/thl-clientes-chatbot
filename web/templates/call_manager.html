@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Gestionar Solicitudes{% endblock %}
+{% block content %}
+<div class="content-wrapper">
+    <h2>📞 Gestión de Solicitudes de Clientes</h2>
+
+    <div class="call-filters">
+        <form action="{{ url_for('call_manager') }}" method="GET">
+            <input type="text" name="q" placeholder="Buscar por nombre, teléfono, ID..." value="{{ search_query }}">
+            <select name="status">
+                <option value="all" {% if status_filter == 'all' %}selected{% endif %}>Todos</option>
+                <option value="Pending" {% if status_filter == 'pending' %}selected{% endif %}>Pendientes</option>
+                <option value="In Progress" {% if status_filter == 'in progress' %}selected{% endif %}>En Progreso</option>
+                <option value="Resolved" {% if status_filter == 'resolved' %}selected{% endif %}>Resueltas</option>
+            </select>
+            <button type="submit">Filtrar</button>
+        </form>
+    </div>
+
+    <div class="call-list">
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Teléfono</th>
+                        <th>Agente</th>
+                        <th>Estado</th>
+                        <th>Fecha</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+            <tbody>
+                {% for call in calls %}
+                <tr class="{{ call.status.lower().replace(' ', '-') }}">
+                    <td>{{ call.id }}</td>
+                    <td>{{ call.full_name }}</td>
+                    <td>{{ call.phone }}</td>
+                    <td>{{ call.assigned_user.username if call.assigned_user else 'No asignado' }}</td>
+                    <td><span class="status-badge">{{ call.status }}</span></td>
+                    <td>{{ call.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>
+                        <a href="{{ url_for('call_detail', call_id=call.id) }}" class="btn-details">👁️ Ver Detalles</a><br><br>
+                        <form action="{{ url_for('update_call_status', call_id=call.id, q=search_query, status=status_filter) }}" method="post" style="display:inline;">
+                            <label>Cambiar Estado:</label><br>
+                            <select name="status" onchange="this.form.submit()">
+                                <option value="Pending" {% if call.status == 'Pending' %}selected{% endif %}>Pendiente</option>
+                                <option value="In Progress" {% if call.status == 'In Progress' %}selected{% endif %}>En Progreso</option>
+                                <option value="Resolved" {% if call.status == 'Resolved' %}selected{% endif %}>Resuelta</option>
+                            </select>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="{{ url_for('call_manager', page=page-1, q=search_query, status=status_filter) }}">← Anterior</a>
+        {% endif %}
+        
+        <span>Página {{ page }} de {{ total_pages }}</span>
+        
+        {% if page < total_pages %}
+        <a href="{{ url_for('call_manager', page=page+1, q=search_query, status=status_filter) }}">Siguiente →</a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

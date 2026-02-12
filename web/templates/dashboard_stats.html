@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Estadísticas - The Highlight{% endblock %}
+{% block content %}
+<div class="content-wrapper">
+    <h2>📈 Dashboard de Estadísticas - The Highlight</h2>
+
+    <div class="filter-section">
+        <form id="stats-filter-form">
+            <div class="filter-group">
+                <label for="filter-type">Período:</label>
+                <select id="filter-type" name="filter">
+                    <option value="daily">Hoy</option>
+                    <option value="weekly">Últimos 7 días</option>
+                    <option value="monthly">Últimos 30 días</option>
+                    <option value="custom">Rango de fechas</option>
+                </select>
+            </div>
+            <div class="filter-group custom-date-range" style="display: none;">
+                <label for="start-date">Desde:</label>
+                <input type="date" id="start-date" name="start_date">
+                <label for="end-date">Hasta:</label>
+                <input type="date" id="end-date" name="end_date">
+            </div>
+            <button type="submit">Actualizar Estadísticas</button>
+        </form>
+    </div>
+
+    <div id="stats-container">
+        <div class="loading">Cargando estadísticas...</div>
+    </div>
+</div>
+
+<script>
+document.getElementById('stats-filter-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    // AJAX call to fetch stats
+    const formData = new FormData(this);
+    fetch('/dashboard/statsdata?' + new URLSearchParams(formData))
+        .then(response => response.json())
+        .then(data => {
+            // Update stats container with data
+            document.getElementById('stats-container').innerHTML = '<div class="stats-loaded">Estadísticas cargadas</div>';
+        });
+});
+</script>
+{% endblock %}

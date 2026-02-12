@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}👥 Gestión de Usuarios - The Highlight{% endblock %}
+{% block content %}
+<div class="content-wrapper">
+    <h2>👥 Gestión de Usuarios</h2>
+    <a href="{{ url_for('add_user') }}" class="btn-details">➕ Agregar Usuario</a>
+
+    <div class="user-list">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Usuario</th>
+                    <th>Rol</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr>
+                    <td>{{ user.id }}</td>
+                    <td>{{ user.username }}</td>
+                    <td>
+                        <span class="status-badge {{ 'admin' if user.role == 'admin' else 'in-progress' }}">
+                            {{ 'Admin' if user.role == 'admin' else 'Agente' }}
+                        </span>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('edit_user', user_id=user.id) }}" class="btn-edit">Editar</a>
+                        {% if user.username != session.get('username') %}
+ <a href="{{                        | url_for('delete_user', user_id=user.id) }}" onclick="return confirm('¿Eliminar usuario?')" class="btn-delete">Eliminar</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
