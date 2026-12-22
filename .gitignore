@@ -30,6 +30,7 @@ Thumbs.db
 
 # Logs
 *.log
+request_log.json*
 
 # Database
 *.sqlite3

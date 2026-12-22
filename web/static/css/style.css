@@ -375,3 +375,14 @@ footer p {
         flex-direction: column;
     }
 }
+
+/* Flash messages */
+.flash {
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    border-radius: 6px;
+    background: #e7f1ff;
+    color: #084298;
+}
+.flash-success { background: #d1e7dd; color: #0f5132; }
+.flash-error { background: #f8d7da; color: #842029; }

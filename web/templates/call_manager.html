@@ -5,7 +5,7 @@
     <h2>📞 Gestión de Solicitudes de Clientes</h2>
 
     <div class="call-filters">
-        <form action="{{ url_for('call_manager') }}" method="GET">
+        <form action="{{ url_for('calls.call_manager') }}" method="GET">
             <input type="text" name="q" placeholder="Buscar por nombre, teléfono, ID..." value="{{ search_query }}">
             <select name="status">
                 <option value="all" {% if status_filter == 'all' %}selected{% endif %}>Todos</option>
@@ -41,8 +41,8 @@
                     <td><span class="status-badge">{{ call.status }}</span></td>
                     <td>{{ call.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
                     <td>
-                        <a href="{{ url_for('call_detail', call_id=call.id) }}" class="btn-details">👁️ Ver Detalles</a><br><br>
-                        <form action="{{ url_for('update_call_status', call_id=call.id, q=search_query, status=status_filter) }}" method="post" style="display:inline;">
+                        <a href="{{ url_for('calls.call_detail', call_id=call.id) }}" class="btn-details">👁️ Ver Detalles</a><br><br>
+                        <form action="{{ url_for('calls.update_call', call_id=call.id, q=search_query, status=status_filter) }}" method="post" style="display:inline;">
                             <label>Cambiar Estado:</label><br>
                             <select name="status" onchange="this.form.submit()">
                                 <option value="Pending" {% if call.status == 'Pending' %}selected{% endif %}>Pendiente</option>
@@ -60,13 +60,13 @@
 
     <div class="pagination">
         {% if page > 1 %}
-        <a href="{{ url_for('call_manager', page=page-1, q=search_query, status=status_filter) }}">← Anterior</a>
+        <a href="{{ url_for('calls.call_manager', page=page-1, q=search_query, status=status_filter) }}">← Anterior</a>
         {% endif %}
         
         <span>Página {{ page }} de {{ total_pages }}</span>
         
         {% if page < total_pages %}
-        <a href="{{ url_for('call_manager', page=page+1, q=search_query, status=status_filter) }}">Siguiente →</a>
+        <a href="{{ url_for('calls.call_manager', page=page+1, q=search_query, status=status_filter) }}">Siguiente →</a>
         {% endif %}
     </div>
 </div>

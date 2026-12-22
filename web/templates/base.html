@@ -13,20 +13,23 @@
         <nav>
             {% if 'logged_in' in session %}
             <ul>
-                <li><a href="{{ url_for('dashboard') }}"><i class="fas fa-home"></i> Inicio</a></li>
-                <li><a href="{{ url_for('call_manager') }}"><i class="fas fa-phone-alt"></i> Gestionar Solicitudes</a></li>
+                <li><a href="{{ url_for('auth.dashboard') }}"><i class="fas fa-home"></i> Inicio</a></li>
+                <li><a href="{{ url_for('calls.call_manager') }}"><i class="fas fa-phone-alt"></i> Gestionar Solicitudes</a></li>
                 {% if session.get('role') == 'admin' %}
-                <li><a href="{{ url_for('user_manager') }}"><i class="fas fa-users"></i> Gestionar Usuarios</a></li>
+                <li><a href="{{ url_for('users.user_manager') }}"><i class="fas fa-users"></i> Gestionar Usuarios</a></li>
                 <li><a href="{{ url_for('log_viewer') }}"><i class="fas fa-file-alt"></i> Ver Registros</a></li>
                 <li><a href="{{ url_for('dashboard_stats') }}"><i class="fas fa-chart-line"></i> Estadísticas</a></li>
                 <li><a href="{{ url_for('whatsapp_link') }}"><i class="fab fa-whatsapp"></i> Chatbot</a></li>
                 {% endif %}
-                <li><a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a></li>
+                <li><a href="{{ url_for('auth.logout') }}"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a></li>
             </ul>
             {% endif %}
         </nav>
     </header>
     <main>
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+        <p class="flash flash-{{ category }}" role="alert">{{ message }}</p>
+        {% endfor %}
         {% block content %}{% endblock %}
     </main>
     <footer>

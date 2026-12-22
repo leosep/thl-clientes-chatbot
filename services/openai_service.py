@@ -16,11 +16,21 @@ class OpenAIService:
     """Service for OpenAI API interactions."""
     
     def __init__(self):
-        """Initialize OpenAI client."""
-        if not config.OPENAI_API_KEY:
-            raise ValueError("OPENAI_API_KEY not configured")
-        self.client = OpenAI(api_key=config.OPENAI_API_KEY)
+        self._client = None
         self.model = "gpt-4o-mini"
+    
+    @property
+    def client(self) -> OpenAI:
+        """OpenAI client, created on first use so the admin panel needs no API key."""
+        if self._client is None:
+            if not config.OPENAI_API_KEY:
+                raise ValueError("OPENAI_API_KEY not configured")
+            self._client = OpenAI(
+                api_key=config.OPENAI_API_KEY,
+                timeout=config.OPENAI_TIMEOUT,
+                max_retries=config.OPENAI_MAX_RETRIES
+            )
+        return self._client
     
     def get_response(self, question: str, context: str) -> str:
         """
@@ -41,7 +51,9 @@ class OpenAIService:
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.5
             )
-            response = chat_completion.choices[0].message.content.strip()
+            response = (chat_completion.choices[0].message.content or '').strip()
+            if not response:
+                raise ValueError("OpenAI returned an empty response")
             return response
         except Exception as e:
             logger.error(f"OpenAI API error: {e}")

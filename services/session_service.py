@@ -25,7 +25,11 @@ class SessionService:
             sender_id: WhatsApp sender ID
             
         Returns:
-            Session data dictionary
+            Session data dictionary. 'exists' is False on first contact.
+            
+        Raises:
+            SQLAlchemyError: if the database is unavailable. Hiding it would
+            make a known client look new and overwrite their name.
         """
         sender_id = security.sanitize_sender_id(sender_id)
         
@@ -34,14 +38,12 @@ class SessionService:
             client_session = db_session.query(ClientSession).filter_by(sender_id=sender_id).first()
             if client_session:
                 return {
+                    'exists': True,
                     'full_name': client_session.full_name,
                     'phone': client_session.phone,
                     'verified': client_session.is_verified
                 }
-            return {'full_name': None, 'phone': None, 'verified': False}
-        except Exception as e:
-            logger.error(f"Error reading session: {e}")
-            return {'full_name': None, 'phone': None, 'verified': False}
+            return {'exists': False, 'full_name': None, 'phone': None, 'verified': False}
         finally:
             db_session.close()
     
@@ -84,7 +86,7 @@ class SessionService:
                     is_verified=is_verified,
                     last_active=datetime.now(timezone.utc)
                 )
-                session.add(new_session)
+                db_session.add(new_session)
             db_session.commit()
             return True
         except Exception as e:

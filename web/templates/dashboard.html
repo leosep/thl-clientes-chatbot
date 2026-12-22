@@ -6,15 +6,17 @@
     <p>Este es tu panel de control para gestionar las solicitudes del chatbot de The Highlight.</p>
 
     <div class="dashboard-grid">
-        <a href="{{ url_for('call_manager') }}" class="dashboard-card calls-card">
+        <a href="{{ url_for('calls.call_manager') }}" class="dashboard-card calls-card">
             <h3>📞 Gestionar Solicitudes</h3>
             <p>Ve y gestiona las solicitudes de contacto agendadas por los clientes.</p>
         </a>
 
+        {% if session.get('role') == 'admin' %}
         <a href="{{ url_for('log_viewer') }}" class="dashboard-card logs-card">
             <h3>📊 Ver Registros</h3>
             <p>Revisa el historial de conversaciones y las métricas de uso del chatbot.</p>
         </a>
+        {% endif %}
     </div>
 
     <div class="tip-section">

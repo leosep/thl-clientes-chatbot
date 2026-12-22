@@ -94,11 +94,14 @@ Copy `.env.example` to `.env` and configure:
 # Security
 SECRET_KEY=your-secret-key-here
 BACKEND_SECRET_KEY=your-backend-secret-key
+ADMIN_PASSWORD=initial-admin1-password
+AGENT_PASSWORD=initial-agent1-password
 
 # WhatsApp
 WHATSAPP_ACCESS_TOKEN=your-token
 WHATSAPP_VERIFY_TOKEN=your-verify-token
 WHATSAPP_PHONE_NUMBER_ID=your-phone-id
+WHATSAPP_APP_SECRET=your-app-secret   # verifies that webhooks come from Meta
 
 # OpenAI
 OPENAI_API_KEY=sk-your-openai-key
@@ -193,15 +196,18 @@ server {
     location /webhook {
         proxy_pass http://127.0.0.1:3001;
         proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
     }
     
     location / {
         proxy_pass http://127.0.0.1:8001;
         proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
     }
 }
 ```
+
+Set `TRUSTED_PROXIES=1` in `.env` so the apps see the real client IP.
 
 ### 3. SSL with Let's Encrypt
 
@@ -250,6 +256,14 @@ sudo systemctl start chatbot
 - Rate limiting on WhatsApp webhook
 - Secure session cookies (HttpOnly, SameSite)
 - SSL/TLS termination via Nginx
+
+## Tests
+
+```bash
+python -m pytest
+```
+
+They use a temporary SQLite database and never call WhatsApp or OpenAI.
 
 ## Troubleshooting
 

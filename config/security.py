@@ -13,15 +13,6 @@ class SecurityUtils:
     # Dangerous characters that should be removed
     DANGEROUS_CHARS = re.compile(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]')
     
-    # HTML escape mappings
-    HTML_ESCAPE = {
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-    }
-    
     # SQL injection patterns to detect
     SQL_PATTERNS = re.compile(
         r'(\b(SELECT|INSERT|UPDATE|DELETE|DROP|UNION|ALTER|CREATE|TRUNCATE)\b)',
@@ -31,7 +22,11 @@ class SecurityUtils:
     @staticmethod
     def sanitize_input(text: str, max_length: int = 1000) -> str:
         """
-        Sanitize user input to prevent XSS and injection attacks.
+        Remove control characters and limit the length of user input.
+        
+        HTML is deliberately not escaped here: that belongs to the output
+        (Jinja and chat.js do it). Escaping on input corrupted names such as
+        O'Brien in WhatsApp messages.
         
         Args:
             text: The input text to sanitize
@@ -46,21 +41,16 @@ class SecurityUtils:
         # Remove control characters
         sanitized = SecurityUtils.DANGEROUS_CHARS.sub('', text)
         
-        # Escape HTML characters
-        sanitized = ''.join(
-            SecurityUtils.HTML_ESCAPE.get(c, c) for c in sanitized
-        )
-        
-        return sanitized[:max_length]
+        return sanitized.strip()[:max_length]
     
     @staticmethod
     def sanitize_sender_id(sender_id: str) -> str:
         """Sanitize WhatsApp sender ID."""
-        if not sender_id:
+        if not isinstance(sender_id, str):
             return ""
-        # Allow only alphanumeric, @, -, .
-        cleaned = re.sub(r'[^0-9@.\-]', '', sender_id)
-        return cleaned[:255]
+        # Letters must be kept: dropping them made different web users collide
+        cleaned = re.sub(r'[^A-Za-z0-9@._\-]', '', sender_id)
+        return cleaned[:200]
     
     @staticmethod
     def sanitize_phone(phone: str) -> str:
@@ -82,10 +72,12 @@ class SecurityUtils:
     @staticmethod
     def extract_phone_from_sender(sender_id: str) -> str:
         """Extract phone number from WhatsApp sender ID."""
-        if not sender_id or '@' not in sender_id:
-            return sender_id
+        phone_raw = (sender_id or '').split('@')[0]
+        if not phone_raw.isdigit():
+            return ""  # e.g. web chat users have no phone
+        if '@' not in sender_id:
+            return phone_raw
         
-        phone_raw = sender_id.split('@')[0]
         if phone_raw.startswith('1') and len(phone_raw) == 11:
             phone_raw = phone_raw[1:]
         if len(phone_raw) == 10:

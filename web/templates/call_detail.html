@@ -3,7 +3,7 @@
 {% block content %}
 <div class="content-wrapper">
     <h2>📞 Detalle de Solicitud #{{ call.id }}</h2>
-    <a href="{{ url_for('call_manager') }}" class="btn-back">← Volver a la Lista</a>
+    <a href="{{ url_for('calls.call_manager') }}" class="btn-back">← Volver a la Lista</a>
 
     <div class="call-detail">
         <div class="detail-section">
@@ -27,7 +27,7 @@
 
         <div class="detail-section">
             <h3>Gestión de la Solicitud</h3>
-            <form action="{{ url_for('update_call_status', call_id=call.id) }}" method="post">
+            <form action="{{ url_for('calls.update_call', call_id=call.id) }}" method="post">
                 {% if session.get('role') == 'admin' %}
                 <div class="form-group">
                     <label for="assigned_to">Asignar Agente:</label>

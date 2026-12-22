@@ -6,6 +6,7 @@ Handles call/session management and scheduling.
 import json
 import os
 import logging
+import threading
 from datetime import datetime, timezone
 from database import db
 from database.models import Call, User, ClientInteraction
@@ -13,6 +14,8 @@ from config import config
 from config.security import security
 
 logger = logging.getLogger(__name__)
+
+_json_log_lock = threading.Lock()
 
 
 class CallService:
@@ -40,7 +43,6 @@ class CallService:
         preferred_time = security.sanitize_input(preferred_time, 100)
         
         # Find an agent if not specified
-        agent_id = None
         if not agent_id:
             agent = User.query.filter_by(role='limited').first()
             if agent:
@@ -56,12 +58,30 @@ class CallService:
         )
         
         db.session.add(call)
-        db.session.commit()
+        CallService._commit()
         return call
     
     @staticmethod
+    def _commit():
+        """Commit, leaving the session usable if it fails."""
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+    
+    @staticmethod
+    def get_open_call(sender_id: str):
+        """Get the client's unresolved call request, if any."""
+        return Call.query.filter(
+            Call.sender_id == security.sanitize_sender_id(sender_id),
+            Call.status.in_(['Pending', 'In Progress'])
+        ).first()
+    
+    @staticmethod
     def update_call_status(call_id: int, status: str, 
-                          resolution: str = None) -> Call:
+                          resolution: str = None,
+                          resolved_by: int = None) -> Call:
         """
         Update call status.
         
@@ -69,6 +89,7 @@ class CallService:
             call_id: Call ID
             status: New status
             resolution: Resolution notes
+            resolved_by: User resolving the call (default: assigned agent)
             
         Returns:
             Updated Call object
@@ -85,9 +106,13 @@ class CallService:
         
         if status == 'Resolved' and not call.resolved_at:
             call.resolved_at = datetime.now(timezone.utc)
-            call.resolved_by = call.assigned_to
+            call.resolved_by = resolved_by or call.assigned_to
+        elif status != 'Resolved':
+            # Reopened: the previous resolution data no longer applies
+            call.resolved_at = None
+            call.resolved_by = None
         
-        db.session.commit()
+        CallService._commit()
         return call
     
     @staticmethod
@@ -148,29 +173,46 @@ class CallService:
             True if successful
         """
         log_file = config.LOG_FILE
+        entry = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "sender_id": sender_id[:50],
+            "question": question[:500],
+            "answer": answer[:500],
+            "category": category
+        }
         
         try:
-            if os.path.exists(log_file):
-                with open(log_file, 'r', encoding='utf-8') as f:
-                    logs = json.load(f)
-            else:
-                logs = []
-            
-            logs.append({
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-                "sender_id": sender_id[:50],
-                "question": question[:500],
-                "answer": answer[:500],
-                "category": category
-            })
-            
-            with open(log_file, 'w', encoding='utf-8') as f:
-                json.dump(logs, f, indent=4, ensure_ascii=True)
+            with _json_log_lock:
+                logs = CallService._read_json_log(log_file)
+                logs.append(entry)
+                
+                # Write aside and swap, so a crash cannot truncate the log
+                tmp_file = f"{log_file}.tmp"
+                with open(tmp_file, 'w', encoding='utf-8') as f:
+                    json.dump(logs, f, indent=4, ensure_ascii=True)
+                os.replace(tmp_file, log_file)
             
             return True
         except Exception as e:
             logger.error(f"Error logging to JSON: {e}")
             return False
+    
+    @staticmethod
+    def _read_json_log(log_file: str) -> list:
+        """Read the JSON log, setting a corrupt file aside instead of failing."""
+        if not os.path.exists(log_file):
+            return []
+        try:
+            with open(log_file, 'r', encoding='utf-8') as f:
+                logs = json.load(f)
+            if isinstance(logs, list):
+                return logs
+        except ValueError:
+            pass
+        backup = f"{log_file}.corrupt-{datetime.now():%Y%m%d%H%M%S}"
+        os.replace(log_file, backup)
+        logger.error("JSON log was corrupt, moved to %s", backup)
+        return []
     
     @staticmethod
     def get_calls_for_user(user_id: int = None, status: str = None,
@@ -195,7 +237,7 @@ class CallService:
             query = query.filter_by(assigned_to=user_id)
         
         if status and status != 'all':
-            query = query.filter_by(status=status.capitalize())
+            query = query.filter_by(status=status.title())
         
         if search:
             search_pattern = f'%{search.lower()}%'

@@ -75,30 +75,30 @@ function displayMessage(text, type) {
     const bubbleDiv = document.createElement('div');
     bubbleDiv.className = 'message-bubble';
     
-    // Security: Escape HTML before displaying to prevent XSS
-    // First, configure marked to handle headers as plain text
-    marked.setOptions({
-        headerIds: false,
-        mangle: false
-    });
-    
-    // Parse markdown using marked
-    let parsedText = marked.parse(text);
-    
-    // Security: Additional HTML escaping to prevent XSS
-    const escapeHtml = function(unsafe) {
-        if (typeof unsafe !== 'string') return '';
-        return unsafe
-            .replace(/&/g, '&')
-            .replace(/</g, '<')
-            .replace(/>/g, '>')
-            .replace(/"/g, '"')
-            .replace(/'/g, '&#039;');
-    };
-    
-    // Security: Escape the entire parsed content
-    const safeHtml = escapeHtml(parsedText);
-    bubbleDiv.innerHTML = safeHtml;
+    // Security: escape HTML first, so markdown is the only source of tags
+    const escaped = String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    if (window.marked) {
+        // Parse in an inert document, so nothing loads before being checked
+        const parsed = new DOMParser().parseFromString(marked.parse(escaped), 'text/html');
+        // Markdown can still produce javascript: links and remote images
+        parsed.querySelectorAll('a').forEach(link => {
+            if (!/^(https?:|mailto:|tel:)/i.test(link.getAttribute('href') || '')) {
+                link.removeAttribute('href');
+            }
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+        });
+        parsed.querySelectorAll('img').forEach(img => img.remove());
+        bubbleDiv.append(...parsed.body.childNodes);
+    } else {
+        // The CDN did not load: show plain text
+        bubbleDiv.textContent = text;
+    }
 
     messageDiv.appendChild(bubbleDiv);
     messagesDiv.appendChild(messageDiv);

@@ -31,16 +31,53 @@
 </div>
 
 <script>
-document.getElementById('stats-filter-form').addEventListener('submit', function(e) {
-    e.preventDefault();
-    // AJAX call to fetch stats
-    const formData = new FormData(this);
-    fetch('/dashboard/statsdata?' + new URLSearchParams(formData))
-        .then(response => response.json())
+const statsForm = document.getElementById('stats-filter-form');
+const statsContainer = document.getElementById('stats-container');
+const STATUS_NAMES = {'Pending': 'Pendientes', 'In Progress': 'En progreso', 'Resolved': 'Resueltas', 'Cancelled': 'Canceladas'};
+
+function addTable(headers, rows) {
+    const table = document.createElement('table');
+    const headerRow = table.createTHead().insertRow();
+    headers.forEach(text => {
+        const th = document.createElement('th');
+        th.textContent = text;
+        headerRow.appendChild(th);
+    });
+    const body = table.createTBody();
+    rows.forEach(cells => {
+        const row = body.insertRow();
+        cells.forEach(text => { row.insertCell().textContent = text; });
+    });
+    statsContainer.appendChild(table);
+}
+
+function loadStats() {
+    statsContainer.textContent = 'Cargando estadísticas...';
+    fetch("{{ url_for('api.get_stats') }}?" + new URLSearchParams(new FormData(statsForm)))
+        .then(response => response.json().then(data => {
+            if (!response.ok) throw new Error(data.message);
+            return data;
+        }))
         .then(data => {
-            // Update stats container with data
-            document.getElementById('stats-container').innerHTML = '<div class="stats-loaded">Estadísticas cargadas</div>';
+            statsContainer.textContent = '';
+            addTable(['Estado', 'Solicitudes'], data.call_status_labels
+                .map((label, i) => [STATUS_NAMES[label] || label, data.call_status_data[i]])
+                .concat([['Total', data.total_calls]]));
+            addTable(['Agente', 'Asignadas', 'Resueltas'], data.agent_stats
+                .map(agent => [agent.username, agent.calls_assigned, agent.calls_resolved]));
+        })
+        .catch(error => {
+            statsContainer.textContent = 'No se pudieron cargar las estadísticas: ' + error.message;
         });
+}
+
+document.getElementById('filter-type').addEventListener('change', function() {
+    document.querySelector('.custom-date-range').style.display = this.value === 'custom' ? '' : 'none';
 });
+statsForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    loadStats();
+});
+loadStats();
 </script>
 {% endblock %}

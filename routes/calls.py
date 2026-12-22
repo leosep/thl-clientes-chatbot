@@ -2,11 +2,11 @@
 Call management routes for The Highlight Chatbot admin panel.
 """
 
-from flask import Blueprint, render_template, redirect, url_for, request, session, flash
-from database import db
+from flask import Blueprint, render_template, redirect, url_for, request, flash, g
 from database.models import Call, User
+from config.security import security
 from services.call_service import call_service
-from routes.auth import login_required, admin_required
+from routes.auth import login_required
 
 calls_bp = Blueprint('calls', __name__)
 
@@ -20,7 +20,7 @@ def call_manager():
     search_query = request.args.get('q', '').lower()
     status_filter = request.args.get('status', 'all').lower()
     
-    current_user = User.query.filter_by(username=session['username']).first()
+    current_user = g.current_user
     
     # Get calls for user
     if current_user.role == 'limited':
@@ -38,14 +38,14 @@ def call_manager():
     
     # Get users for reassignment (admin only)
     users = []
-    if session.get('role') == 'admin':
+    if current_user.is_admin():
         users = User.query.filter_by(role='limited').all()
     
     return render_template(
         'call_manager.html',
         calls=result['calls'],
         page=result['page'],
-        total_pages=result['total_pages'],
+        total_pages=max(1, result['total_pages']),
         total_items=result['total_items'],
         search_query=search_query,
         status_filter=status_filter,
@@ -58,7 +58,7 @@ def call_manager():
 def call_detail(call_id):
     """Call detail page."""
     call = Call.query.get_or_404(call_id)
-    current_user = User.query.filter_by(username=session['username']).first()
+    current_user = g.current_user
     
     # Check access
     if current_user.role == 'limited' and call.assigned_to != current_user.id:
@@ -86,7 +86,7 @@ def call_detail(call_id):
 def update_call(call_id):
     """Update call status."""
     call = Call.query.get_or_404(call_id)
-    current_user = User.query.filter_by(username=session['username']).first()
+    current_user = g.current_user
     
     # Check access
     if current_user.role == 'limited' and call.assigned_to != current_user.id:
@@ -95,14 +95,24 @@ def update_call(call_id):
     
     new_status = request.form.get('status')
     resolution = request.form.get('resolution')
-    reassign = request.form.get('reassign')
     
-    # Handle reassignment (admin only)
-    if reassign and current_user.role == 'admin':
-        call.assigned_to = int(reassign) if reassign else None
+    # An unknown status must not silently send the call back to Pending
+    if new_status != security.validate_status(new_status):
+        flash('Invalid status', 'error')
+        return redirect(url_for('calls.call_detail', call_id=call_id))
+    
+    # Handle reassignment (admin only; the call list form does not send it)
+    if 'assigned_to' in request.form and current_user.is_admin():
+        agent_id = request.form.get('assigned_to', type=int)
+        if agent_id and not User.query.filter_by(id=agent_id).first():
+            flash('Agent not found', 'error')
+            return redirect(url_for('calls.call_detail', call_id=call_id))
+        call.assigned_to = agent_id
     
     # Handle status update
-    call_service.update_call_status(call_id, new_status, resolution)
+    call_service.update_call_status(
+        call_id, new_status, resolution, resolved_by=current_user.id
+    )
     
     flash('Call updated successfully', 'success')
     

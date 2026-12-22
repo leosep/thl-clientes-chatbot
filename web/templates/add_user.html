@@ -3,10 +3,10 @@
 {% block content %}
 <div class="content-wrapper">
     <h2>➕ Agregar Usuario</h2>
-    <a href="{{ url_for('user_manager') }}" class="btn-back">← Volver a la Lista</a>
+    <a href="{{ url_for('users.user_manager') }}" class="btn-back">← Volver a la Lista</a>
 
     <div class="call-detail">
-        <form action="{{ url_for('add_user') }}" method="post">
+        <form action="{{ url_for('users.add_user') }}" method="post">
             <div class="form-group">
                 <label for="username">Usuario:</label>
                 <input type="text" id="username" name="username" required>

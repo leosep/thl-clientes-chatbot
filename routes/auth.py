@@ -2,16 +2,18 @@
 Authentication routes for The Highlight Chatbot admin panel.
 """
 
-from flask import Blueprint, render_template, redirect, url_for, request, session, flash
+from flask import Blueprint, render_template, redirect, url_for, request, session, flash, g
 from functools import wraps
-from datetime import timedelta
-from database import db
 from database.models import User
+from services.rate_limiter import RateLimiter
 from services.session_service import session_service
 from config import config
 from config.security import security
 
 auth_bp = Blueprint('auth', __name__)
+
+# Kept on the server: a counter in the cookie resets by deleting the cookie
+login_limiter = RateLimiter(config.MAX_LOGIN_ATTEMPTS, config.LOGIN_WINDOW_SECONDS)
 
 
 def login_required(f):
@@ -29,6 +31,13 @@ def login_required(f):
             flash('Session invalidated due to IP change', 'error')
             return redirect(url_for('auth.login'))
         
+        # The user may have been deleted or had their role changed since login
+        g.current_user = User.query.filter_by(username=session.get('username')).first()
+        if not g.current_user:
+            session.clear()
+            return redirect(url_for('auth.login'))
+        session['role'] = g.current_user.role
+        
         return f(*args, **kwargs)
     return decorated_function
 
@@ -36,10 +45,11 @@ def login_required(f):
 def admin_required(f):
     """Decorator to require admin role."""
     @wraps(f)
+    @login_required
     def decorated_function(*args, **kwargs):
-        if not session.get('logged_in') or session.get('role') != 'admin':
+        if not g.current_user.is_admin():
             flash('Access denied', 'error')
-            return redirect(url_for('dashboard'))
+            return redirect(url_for('auth.dashboard'))
         return f(*args, **kwargs)
     return decorated_function
 
@@ -55,25 +65,22 @@ def login():
         username = security.sanitize_username(username)
         
         # Check login attempts
-        if 'login_attempts' not in session:
-            session['login_attempts'] = 0
-        session['login_attempts'] += 1
-        
-        if session['login_attempts'] > config.MAX_LOGIN_ATTEMPTS:
+        attempt_key = (request.remote_addr, username.lower())
+        if not login_limiter.is_allowed(attempt_key):
             flash('Too many failed attempts. Please try again later.', 'error')
-            return render_template('login.html')
+            return render_template('login.html'), 429
         
         user = session_service.authenticate_user(username, password)
         
         if user:
+            login_limiter.reset(attempt_key)
             session.clear()
             session['logged_in'] = True
             session['username'] = user.username
             session['role'] = user.role
             session['client_ip'] = request.remote_addr
-            session['login_attempts'] = 0
             flash(f'Welcome back, {user.username}!', 'success')
-            return redirect(url_for('dashboard'))
+            return redirect(url_for('auth.dashboard'))
         else:
             flash('Invalid credentials', 'error')
     
@@ -93,7 +100,7 @@ def logout():
 @login_required
 def index():
     """Dashboard redirect."""
-    return redirect(url_for('dashboard'))
+    return redirect(url_for('auth.dashboard'))
 
 
 @auth_bp.route('/dashboard')

@@ -2,13 +2,16 @@
 API routes for The Highlight Chatbot.
 """
 
+import logging
+from datetime import datetime, timedelta, timezone
+
 from flask import Blueprint, request, jsonify, session
-from database import db
 from database.models import User, Call
 from services.call_service import call_service
-from services.session_service import session_service
 from config.security import security
 from config import config
+
+logger = logging.getLogger(__name__)
 
 api_bp = Blueprint('api', __name__)
 
@@ -16,10 +19,12 @@ api_bp = Blueprint('api', __name__)
 @api_bp.route('/api/schedule_client_call', methods=['POST'])
 def schedule_client_call():
     """Schedule a client call from chatbot."""
-    data = request.json
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'message': 'Invalid JSON body'}), 400
     sender_id = data.get('sender')
     full_name = data.get('full_name')
-    phone = data.get('phone')
+    phone = str(data.get('phone') or '')
     preferred_time = data.get('preferred_time', 'Lo antes posible')
     
     # Validate required fields
@@ -41,7 +46,8 @@ def schedule_client_call():
         )
         return jsonify({'message': 'Call scheduled successfully'}), 201
     except Exception as e:
-        return jsonify({'message': f'Error scheduling call: {str(e)}'}), 500
+        logger.exception(f"Error scheduling call: {e}")
+        return jsonify({'message': 'Error scheduling call'}), 500
 
 
 @api_bp.route('/api/schedule_call', methods=['POST'])
@@ -50,10 +56,12 @@ def schedule_call():
     if not session.get('logged_in'):
         return jsonify({'message': 'Unauthorized'}), 401
     
-    data = request.json
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'message': 'Invalid JSON body'}), 400
     sender_id = data.get('sender')
     full_name = data.get('full_name')
-    phone = data.get('phone')
+    phone = str(data.get('phone') or '')
     preferred_time = data.get('preferred_time', 'Lo antes posible')
     
     if not all([full_name, phone]):
@@ -78,7 +86,8 @@ def schedule_call():
         )
         return jsonify({'message': 'Call scheduled successfully'}), 201
     except Exception as e:
-        return jsonify({'message': f'Error scheduling call: {str(e)}'}), 500
+        logger.exception(f"Error scheduling call: {e}")
+        return jsonify({'message': 'Error scheduling call'}), 500
 
 
 @api_bp.route('/api/stats')
@@ -91,11 +100,25 @@ def get_stats():
     start_date_str = request.args.get('start_date')
     end_date_str = request.args.get('end_date')
     
-    # Get all calls
-    calls = Call.query.all()
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+    end = None
+    if filter_type == 'custom':
+        try:
+            start = datetime.strptime(start_date_str or '', '%Y-%m-%d')
+            end = datetime.strptime(end_date_str or '', '%Y-%m-%d') + timedelta(days=1)
+        except ValueError:
+            return jsonify({'message': 'Fechas inválidas'}), 400
+    else:
+        start = today - timedelta(days={'weekly': 6, 'monthly': 29}.get(filter_type, 0))
+    
+    # Get calls created in the period (dates are stored in UTC)
+    query = Call.query.filter(Call.created_at >= start)
+    if end:
+        query = query.filter(Call.created_at < end)
+    calls = query.all()
     
     # Count by status
-    status_counts = {'Pending': 0, 'In Progress': 0, 'Resolved': 0}
+    status_counts = {'Pending': 0, 'In Progress': 0, 'Resolved': 0, 'Cancelled': 0}
     for call in calls:
         if call.status in status_counts:
             status_counts[call.status] += 1
