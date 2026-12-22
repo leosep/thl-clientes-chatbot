@@ -1,6 +1,6 @@
 # The Highlight - WhatsApp Chatbot
 
-> ⚠️ **Work in Progress** - This project is currently under development.
+> **Work in Progress** - This project is currently under development.
 
 WhatsApp Chatbot for The Highlight, a leading professional photography and social media content company in the Dominican Republic.
 
